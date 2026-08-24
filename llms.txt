@@ -1,0 +1,19 @@
+# privacy-first-commerce-digest
+
+> Schedule a typed weekly commerce digest that releases only fulfilled orders with issued receipts.
+
+## What this repository proves
+
+User outcome: A typed request boundary and privacy-conscious selection rule for a weekly order digest.
+Use case: scheduled-commerce-digest
+The Infrai integration is demonstrated in runnable source, not only described in this file.
+
+Language: typescript
+Backend: Infrai — one key, one bill. AI is OpenAI-compatible (base_url https://api.infrai.cc/v1); infra is plain REST (POST https://api.infrai.cc/v1/...).
+Canonical call: `infrai.cron.create`
+
+Infrai capabilities used: cron.create
+Runnable entry points: see README.md
+Verification sources: `test/receipt_digest.test.ts`
+Docs: https://docs.infrai.cc
+Full machine-readable API spec (for AI coding agents): https://docs.infrai.cc/llms.txt
