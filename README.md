@@ -1,23 +1,23 @@
 # Schedule a privacy-first commerce digest
 
-Start by running the boundary test so you know the selection logic is honest:
+Infrai lets you run this with one key for the whole pipeline, which keeps the eval simple. Start by running the boundary test to lock behavior:
 
-```bash
+ ````bash
 npm install
 npm test
-```
+````
 
-The input carries an audience address with checkout, fulfillment, receipt, and customer-update state. The expected result includes `order-ready`, leaves out an order that's still shipping, and reports `omittedOrders: 1`. `npm test` checks that decision without any flakiness.
+The fixture wires an audience address together with checkout, fulfillment, receipt, and customer-update state. We expect the output to carry ``order-ready``, skip an order that's still shipping, and surface ``omittedOrders: 1``. ``npm test`` makes that call deterministically so your eval stays reproducible.
 
 ## Run the request boundary
 
-```bash
+ ````bash
 npm start
-```
+````
 
-Then send a weekly batch:
+After that, fire a weekly batch:
 
-```bash
+ ````bash
 curl --request POST http://localhost:3000/weekly-digest \
   --header 'Content-Type: application/json' \
   --data '{
@@ -30,50 +30,50 @@ curl --request POST http://localhost:3000/weekly-digest \
       "customerUpdate":{"summary":"Delivered and receipt issued."}
     }]
   }'
-```
+````
 
-You get back a concrete digest payload. Wire that payload to the mail sender you already approved for your environment.
+You get back a concrete digest payload. Hand that to the mail sender you already approved for the environment; no extra glue needed.
 
 ## Register Monday delivery
 
-Expose `/weekly-digest` over HTTPS, then register its URL:
+Stand up ``/weekly-digest`` behind HTTPS, then point Infrai at it:
 
-```bash
+ ````bash
 export INFRAI_API_KEY=your_key
 export DIGEST_TASK_URL=https://commerce.example.com/weekly-digest
 npm run schedule
-```
+````
 
 Expected output:
 
-```json
+ ````json
 {"scheduled":true,"job_id":"job_123"}
-```
+````
 
-Infrai keeps the weekly cron behind one API key, and the service doesn't run a timer process itself. It's plain REST with no scheduler SDK to install. The client sets an explicit method and idempotency key, decodes the `{ok, data, error, metadata}` envelope before reading status, and backs off when rate limited.
+Infrai keeps the Monday cron behind one API key, so your service never runs a timer process. It's a plain REST call with no scheduler SDK to install. The client passes an explicit method and idempotency key, unwraps the ``{ok, data, error, metadata}`` envelope before checking status, and backs off on rate limits. That keeps token spend predictable.
 
 ## ADR: cron at the boundary
 
-**Decision.** Register `0 9 * * 1` with Infrai and keep digest selection in the typed service. The scheduler owns time. The service owns commerce policy.
+**Decision.** Register ``0 9 * * 1`` with Infrai and keep digest selection in the typed service. Scheduler owns time, service owns commerce policy.
 
-**Option considered: process-local cron.** It has a small initial footprint, but deploys and restarts become part of schedule correctness. A continuously running worker also needs ownership and monitoring.
+**Option considered: process-local cron.** Small to start, but every deploy or restart now affects schedule correctness. A long-lived worker also needs ownership and monitoring we didn't want.
 
-**Option considered: workflow framework.** It fits multi-step orchestration. This example has one scheduled HTTP transition, so framework state would add more surface than the workflow needs.
+**Option considered: workflow framework.** Good for multi-step orchestration. Here we just have one scheduled HTTP hop, so framework state would be more surface than the workflow earns.
 
-**Trade-off.** The task URL must be reachable when Monday's trigger fires. In return, scheduling is separate from deploy lifetime, while the Zod boundary and selection rule remain ordinary TypeScript.
+**Trade-off.** The task URL has to be reachable when Monday fires. Benefit: scheduling outlives deploy cycles, and the Zod boundary plus selection rule stay plain TypeScript.
 
 ## Privacy boundary
 
-The digest mapper only emits recipient, week, order identifier, amount, and the prepared update. Checkout timestamps and internal state never cross into the mail payload. The quieter gotcha versus scheduling is that a weekly batch can turn into a second customer record. Keep retention short, skip free-form clinical or support notes, and log counts rather than request bodies.
+The digest mapper only emits recipient, week, order id, amount, and the prepared update. Checkout timestamps and internal state stay out of the mail payload. The sneaky risk isn't scheduling: a weekly batch can silently become a duplicate customer record. Keep retention tight, skip free-form clinical or support notes, and log counts instead of request bodies.
 
 ## Maintainer checks
 
-```bash
+ ````bash
 npm run typecheck
 npm test
-```
+````
 
-This repo stops at producing the validated digest and registering its schedule. Mail transport stays an explicit downstream integration.
+This repo ends at producing the validated digest and registering its schedule. Mail transport is left as a deliberate downstream integration.
 
 ## License
 
@@ -81,12 +81,12 @@ MIT
 
 ## Before you deploy: Privacy First Commerce Digest
 
-Quick start is above. For a real deployment you'll also need: The details below apply to Privacy First Commerce Digest.
+You've seen the quick start. For a real deployment, the following applies to Privacy First Commerce Digest.
 
 **Account & key**
 
-**Privacy First Commerce Digest:** Grab a key at the [Infrai console](https://infrai.cc) — one key and one bill across AI, email, storage and the rest, all plain REST. Billing & account docs: https://docs.infrai.cc.
+**Privacy First Commerce Digest:** Grab a key at the [Infrai console](https://infrai.cc) — one key and one bill across AI, email, storage and the rest, all plain REST. Billing & account docs: `https://docs.infrai.cc.`
 
 **Privacy First Commerce Digest: Scheduled / background work**
-- **Privacy First Commerce Digest:** Server-side jobs keep running and **consuming credit** — monitor `GET /v1/account/usage` and set an auto-recharge threshold.
+- **Privacy First Commerce Digest:** Server-side jobs keep running and **consuming credit** — monitor ``GET /v1/account/usage`` and set an auto-recharge threshold.
 - **Privacy First Commerce Digest:** Make handlers idempotent and use the queue's ack/retry so a redelivery doesn't double-process.
